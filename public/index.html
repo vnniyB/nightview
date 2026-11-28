@@ -1,0 +1,479 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Nightview turns your Nightscout data into clear trend graphs and patterns. Runs in your browser; nothing is stored on a server.">
+<title>Nightview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+html{color-scheme:light}body{margin:0}[hidden]{display:none!important}img{max-width:100%}
+/* Layout: one calm column of instrument panels; summary first, then the 24h profile, then patterns, then day-by-day. */
+:root{
+  --bg:#F3F6F7; --surface:#FFFFFF; --ink:#13232C; --muted:#5A6B75; --line:#DCE3E7; --soft:#EAF0F2;
+  --accent:#3A4FD0; --accent-soft:#E6E9FB;
+  --vlow:#9B1C31; --low:#E0485A; --in:#1E9B73; --high:#EBA22A; --vhigh:#D2652A;
+  --agp-outer:rgba(58,79,208,.13); --agp-inner:rgba(58,79,208,.30);
+  --f-display:"Space Grotesk",ui-sans-serif,system-ui,sans-serif;
+  --f-body:"Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0D161B; --surface:#142028; --ink:#E5EDF1; --muted:#90A2AD; --line:#243540; --soft:#1A2A33;
+  --accent:#93A0FF; --accent-soft:#232C55;
+  --vlow:#F0566A; --low:#FF8593; --in:#3CC79A; --high:#F6C25A; --vhigh:#F2904F;
+  --agp-outer:rgba(147,160,255,.14); --agp-inner:rgba(147,160,255,.32); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0D161B; --surface:#142028; --ink:#E5EDF1; --muted:#90A2AD; --line:#243540; --soft:#1A2A33;
+  --accent:#93A0FF; --accent-soft:#232C55;
+  --vlow:#F0566A; --low:#FF8593; --in:#3CC79A; --high:#F6C25A; --vhigh:#F2904F;
+  --agp-outer:rgba(147,160,255,.14); --agp-inner:rgba(147,160,255,.32); color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.5;font-variant-numeric:tabular-nums}
+.wrap{max-width:1120px;margin:0 auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:18px}
+h1,h2,h3{font-family:var(--f-display);margin:0;text-wrap:balance;letter-spacing:-.01em}
+h2{font-size:1.15rem;font-weight:600}
+.sub{color:var(--muted);font-size:.85rem;margin:2px 0 0}
+.label{font-size:.72rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:600}
+header.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;justify-content:space-between}
+.brand{display:flex;align-items:baseline;gap:10px}
+.brand h1{font-size:1.6rem;font-weight:700}
+.brand h1 span{color:var(--in)}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.seg{display:inline-flex;background:var(--soft);border-radius:9px;padding:3px;gap:2px}
+.seg button{border:0;background:transparent;color:var(--muted);font:500 .85rem var(--f-body);padding:6px 11px;border-radius:7px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.btn{border:1px solid var(--accent);background:var(--accent);color:var(--surface);font:600 .88rem var(--f-body);padding:8px 14px;border-radius:9px;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--accent)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px 20px;min-width:0}
+.panel-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:8px;margin-bottom:12px}
+.banner{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:.88rem;color:var(--muted);background:var(--accent-soft);border-radius:10px;padding:10px 14px}
+.banner b{color:var(--ink)}
+.chip{display:inline-block;font-size:.72rem;font-weight:600;letter-spacing:.04em;text-transform:uppercase;padding:2px 8px;border-radius:99px;background:var(--soft);color:var(--muted)}
+.chip.demo{background:var(--high);color:#2a1a00}
+.chip.live{background:var(--in);color:#fff}
+/* connect */
+#connect form{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:12px;align-items:end}
+#connect label{display:flex;flex-direction:column;gap:4px;font-size:.8rem;color:var(--muted);font-weight:500;min-width:0}
+#connect input{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%}
+#connect .note{grid-column:1/-1;font-size:.8rem;color:var(--muted);margin:0}
+#status{font-size:.85rem;margin-top:10px}
+#status.err{color:var(--low)}
+@media (max-width:760px){#connect form{grid-template-columns:1fr}}
+/* summary */
+.summary{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px}
+@media (max-width:860px){.summary{grid-template-columns:1fr}}
+.tir{display:grid;grid-template-columns:56px 1fr;gap:16px;align-items:stretch}
+.tirbar{display:flex;flex-direction:column-reverse;border-radius:8px;overflow:hidden;min-height:210px}
+.tirbar div{min-height:2px}
+.tirrows{display:flex;flex-direction:column-reverse;justify-content:space-between;gap:6px}
+.tirrow{display:grid;grid-template-columns:12px 1fr auto auto;gap:10px;align-items:center;font-size:.9rem}
+.tirrow i{width:12px;height:12px;border-radius:3px}
+.tirrow .pct{font-weight:600;font-family:var(--f-display);font-size:1.05rem;min-width:52px;text-align:right}
+.tirrow .tgt{font-size:.75rem;color:var(--muted);min-width:64px;text-align:right}
+.tirrow.main .pct{font-size:1.5rem;color:var(--in)}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border-radius:10px;overflow:hidden;border:1px solid var(--line)}
+.kpi{background:var(--surface);padding:12px 14px;display:flex;flex-direction:column;gap:2px}
+.kpi .v{font-family:var(--f-display);font-size:1.55rem;font-weight:600;line-height:1.15}
+.kpi .v small{font-size:.8rem;color:var(--muted);font-weight:500;margin-left:3px}
+.kpi .h{font-size:.78rem;color:var(--muted)}
+.ok{color:var(--in)} .warn{color:var(--high)} .bad{color:var(--low)}
+/* insights */
+.insights{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.ins{border:1px solid var(--line);border-radius:11px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;background:var(--surface)}
+.ins .t{font-weight:600;font-size:.95rem;line-height:1.35}
+.ins .d{font-size:.83rem;color:var(--muted)}
+.sev{display:inline-flex;align-items:center;gap:6px;font-size:.7rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.sev::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.sev.s-bad{color:var(--low)} .sev.s-warn{color:var(--high)} .sev.s-ok{color:var(--in)} .sev.s-info{color:var(--accent)}
+/* charts */
+svg{display:block;width:100%;height:auto}
+svg text{fill:var(--muted);font:11px var(--f-body)}
+.chartbox{position:relative}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:.78rem;padding:7px 9px;border-radius:7px;line-height:1.45;white-space:nowrap;transform:translate(-50%,-110%);top:0}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.78rem;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:14px;height:10px;border-radius:2px;display:inline-block}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+@media (max-width:860px){.two{grid-template-columns:1fr}}
+/* heatmap */
+.hm{display:grid;grid-template-columns:34px repeat(24,minmax(0,1fr));gap:2px;font-size:.68rem;color:var(--muted)}
+.hm .c{aspect-ratio:1/1.15;border-radius:3px;position:relative;max-width:100%}
+.hm .c.lowflag::after{content:"";position:absolute;right:2px;top:2px;width:5px;height:5px;border-radius:50%;background:var(--low)}
+.hm .rl{display:flex;align-items:center}
+.hm .cl{text-align:center}
+.scale{display:flex;align-items:center;gap:8px;font-size:.75rem;color:var(--muted);margin-top:10px;flex-wrap:wrap}
+.scale .ramp{width:120px;height:8px;border-radius:4px;background:linear-gradient(90deg,var(--soft),var(--in))}
+/* episodes */
+table{width:100%;border-collapse:collapse;font-size:.85rem}
+th{text-align:left;font-weight:600;color:var(--muted);font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;padding:6px 6px;border-bottom:1px solid var(--line)}
+td{padding:7px 6px;border-bottom:1px solid var(--line)}
+.tscroll{overflow-x:auto;margin-top:10px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+/* days */
+.days{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.day{border:1px solid var(--line);border-radius:10px;padding:10px 12px 6px}
+.day .dh{display:flex;justify-content:space-between;font-size:.82rem}
+.day .dh b{font-weight:600}
+footer{font-size:.78rem;color:var(--muted);max-width:70ch}
+@media (prefers-reduced-motion:no-preference){.panel{animation:rise .35s ease both}@keyframes rise{from{transform:translateY(4px)}to{transform:none}}}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><h1>Night<span>view</span></h1><span class="sub">Nightscout, made readable</span></div>
+    <div class="controls">
+      <div class="seg" id="range" role="group" aria-label="Period">
+        <button data-d="7">7d</button><button data-d="14" aria-pressed="true">14d</button><button data-d="30">30d</button><button data-d="90">90d</button>
+      </div>
+      <div class="seg" id="units" role="group" aria-label="Units">
+        <button data-u="mgdl" aria-pressed="true">mg/dL</button><button data-u="mmol">mmol/L</button>
+      </div>
+      <button class="btn" id="openConnect" type="button">Connect Nightscout</button>
+    </div>
+  </header>
+
+  <div class="banner" id="banner"></div>
+
+  <section class="panel" id="connect" hidden>
+    <div class="panel-head"><div><h2>Connect your Nightscout</h2><p class="sub">Your browser talks to your Nightscout site directly. Nothing is sent to or stored on Nightview servers.</p></div></div>
+    <form id="cform" autocomplete="off">
+      <label for="nsUrl">Nightscout address<input id="nsUrl" type="url" placeholder="https://yoursite.example.com" required></label>
+      <label for="nsToken">Access token (read role)<input id="nsToken" type="password" placeholder="optional"></label>
+      <label for="nsSecret">or API secret<input id="nsSecret" type="password" placeholder="optional"></label>
+      <button class="btn" type="submit" id="loadBtn">Load 90 days</button>
+      <p class="note">Use a token with the <b>readable</b> role (Nightscout Admin tools → Subjects) instead of your API secret where you can: the secret gives write access. Credentials stay in this tab's memory and are gone when you close it.</p>
+    </form>
+    <div id="status" role="status"></div>
+  </section>
+
+  <section class="summary">
+    <div class="panel">
+      <div class="panel-head"><div><h2>Time in ranges</h2><p class="sub" id="periodLabel"></p></div><span class="label">Consensus targets</span></div>
+      <div class="tir"><div class="tirbar" id="tirbar"></div><div class="tirrows" id="tirrows"></div></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>Glucose statistics</h2></div>
+      <div class="kpis" id="kpis"></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><div><h2>What stands out</h2><p class="sub">Patterns found automatically in this period. Talk to your care team before changing settings.</p></div></div>
+    <div class="insights" id="insights"></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <div><h2>Ambulatory glucose profile</h2><p class="sub">Every day of the period stacked onto one 24-hour clock</p></div>
+      <div class="legend"><span><i style="background:var(--agp-outer)"></i>5–95%</span><span><i style="background:var(--agp-inner)"></i>25–75%</span><span><i style="background:var(--ink);height:3px"></i>Median</span><span><i style="background:var(--in);opacity:.25"></i>Target</span></div>
+    </div>
+    <div class="chartbox" id="agpbox"><div id="agp"></div><div class="tip" id="agptip" hidden></div></div>
+  </section>
+
+  <section class="two">
+    <div class="panel">
+      <div class="panel-head"><div><h2>Week × hour</h2><p class="sub">Share of time in range, by weekday and hour</p></div></div>
+      <div class="hm" id="heatmap"></div>
+      <div class="scale"><span>0%</span><span class="ramp"></span><span>100% in range</span><span style="margin-left:10px"><span class="dot" style="background:var(--low)"></span>over 8% of time low</span></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><div><h2>Lows and long highs</h2><p class="sub">When episodes start, by hour of day</p></div>
+        <div class="legend"><span><i style="background:var(--low)"></i>Low &lt;70 for 15+ min</span><span><i style="background:var(--vhigh)"></i>&gt;250 for 2+ h</span></div></div>
+      <div id="epchart"></div>
+      <div class="tscroll"><table id="eptable"></table></div>
+    </div>
+  </section>
+
+  <section class="panel" id="txpanel">
+    <div class="panel-head"><div><h2>Carbs and bolus insulin</h2><p class="sub">Daily totals from Nightscout treatments. Basal is not included.</p></div>
+      <div class="legend"><span><i style="background:var(--high)"></i>Carbs (g)</span><span><i style="background:var(--accent)"></i>Bolus (U)</span></div></div>
+    <div id="tx"></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><div><h2>Day by day</h2><p class="sub" id="daysLabel"></p></div></div>
+    <div class="days" id="days"></div>
+  </section>
+
+  <footer>Nightview prototype, part of ezebetes. Not a medical device; for insight and discussion with your care team, not for treatment decisions. Metrics follow the 2019 International Consensus on Time in Range. GMI = 3.31 + 0.02392 × mean mg/dL.</footer>
+</div>
+
+<script>
+(()=>{
+const MG=18.016, DAY=864e5, STEP=3e5;
+const S={units:'mgdl',days:14,source:'demo',label:'',R:[],T:[]};
+const $=id=>document.getElementById(id);
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+/* ---------- demo data ---------- */
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function demo(days){
+  const r=rng(7), R=[], T=[], ev=[];
+  const end=Math.floor(Date.now()/STEP)*STEP, start=end-days*DAY;
+  const d0=new Date(start); d0.setHours(0,0,0,0);
+  const gaps=[];
+  for(let d=new Date(d0); d.getTime()<=end; d.setDate(d.getDate()+1)){
+    const b=d.getTime(), wd=d.getDay(), we=wd===0||wd===6;
+    const meals=[[we?9.2:7.3,.8],[we?13.6:12.6,1],[we?19.9:18.9,1.25]];
+    if(r()<.4) meals.push([15.3+r()*2,.45]);
+    for(const [h,sz] of meals){
+      const t=b+(h+(r()-.5)*1.1)*36e5, carbs=Math.round((22+r()*55)*sz);
+      const late=r()<(we?.4:.15);
+      ev.push({t,a:carbs*(we?1.55:1.2)*(late?1.7:1)*(.55+r()*.8),w:70});
+      T.push({t,carbs,ins:Math.round(carbs/9.5*(.85+r()*.3)*10)/10});
+    }
+    if(r()<.18) ev.push({t:b+(1.8+r()*2.6)*36e5,a:-(55+r()*35),w:65});
+    if(r()<.12) ev.push({t:b+(16.5+r()*2.5)*36e5,a:-(45+r()*30),w:45});
+    if(r()<.06){const g=b+r()*20*36e5;gaps.push([g,g+(1+r()*2.5)*36e5])}
+  }
+  ev.sort((x,y)=>x.t-y.t);
+  let n=0, lo=0;
+  for(let t=start;t<=end;t+=STEP){
+    const p=(t-start)/(end-start), dt=new Date(t), h=dt.getHours()+dt.getMinutes()/60;
+    let g=128-12*p + 30*Math.exp(-((h-6.4)**2)/(2*1.4**2));
+    while(lo<ev.length && ev[lo].t<t-10*36e5) lo++;
+    for(let i=lo;i<ev.length && ev[i].t<=t;i++){const x=(t-ev[i].t)/(ev[i].w*6e4);g+=ev[i].a*x*Math.exp(1-x)}
+    n=.93*n+(r()+r()+r()-1.5)*5; g+=n;
+    if(gaps.some(([a,b])=>t>=a&&t<b)) continue;
+    R.push({t,g:Math.max(40,Math.min(400,Math.round(g)))});
+  }
+  return {R,T};
+}
+
+/* ---------- Nightscout ---------- */
+async function sha1(s){const b=await crypto.subtle.digest('SHA-1',new TextEncoder().encode(s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+async function loadNS(url,token,secret){
+  const base=url.trim().replace(/\/+$/,'');
+  const from=Date.now()-90*DAY;
+  const headers={Accept:'application/json'};
+  if(secret) headers['api-secret']=await sha1(secret);
+  const q=(p)=>base+p+(token?(p.includes('?')?'&':'?')+'token='+encodeURIComponent(token):'');
+  const get=async p=>{
+    let res;
+    try{res=await fetch(q(p),{headers})}catch(e){const x=new Error('net');x.kind='net';throw x}
+    if(res.status===401||res.status===403){const x=new Error('auth');x.kind='auth';throw x}
+    if(!res.ok){const x=new Error('http '+res.status);x.kind='http';throw x}
+    return res.json();
+  };
+  const e=await get(`/api/v1/entries/sgv.json?find[date][$gte]=${from}&count=${90*288+2000}`);
+  let t=[];
+  try{t=await get(`/api/v1/treatments.json?find[created_at][$gte]=${new Date(from).toISOString()}&count=20000`)}catch(_){}
+  const R=e.filter(x=>x.sgv>0&&x.date).map(x=>({t:x.date,g:x.sgv})).sort((a,b)=>a.t-b.t);
+  const T=t.map(x=>({t:Date.parse(x.created_at)||x.mills,carbs:+x.carbs||0,ins:+x.insulin||0})).filter(x=>x.t&&(x.carbs||x.ins));
+  return {R,T};
+}
+
+/* ---------- maths ---------- */
+const fmt=g=>S.units==='mmol'?(g/MG).toFixed(1):String(Math.round(g));
+const U=()=>S.units==='mmol'?'mmol/L':'mg/dL';
+function pct(sorted,p){if(!sorted.length)return NaN;const i=(sorted.length-1)*p,a=Math.floor(i),b=Math.ceil(i);return sorted[a]+(sorted[b]-sorted[a])*(i-a)}
+const mod=d=>{const x=new Date(d);return x.getHours()*60+x.getMinutes()};
+function analyse(R,T,days){
+  const end=R.length?R[R.length-1].t:Date.now(), start=end-days*DAY;
+  const r=R.filter(x=>x.t>start), tr=T.filter(x=>x.t>start);
+  const g=r.map(x=>x.g), n=g.length||1;
+  const mean=g.reduce((a,b)=>a+b,0)/n, sd=Math.sqrt(g.reduce((a,b)=>a+(b-mean)**2,0)/n);
+  const b={vlow:0,low:0,in:0,high:0,vhigh:0};
+  for(const v of g){if(v<54)b.vlow++;else if(v<70)b.low++;else if(v<=180)b.in++;else if(v<=250)b.high++;else b.vhigh++}
+  for(const k in b)b[k]/=n;
+  // AGP
+  const bins=Array.from({length:288},()=>[]);
+  for(const x of r)bins[Math.floor(mod(x.t)/5)%288].push(x.g);
+  bins.forEach(a=>a.sort((x,y)=>x-y));
+  const P=[.05,.25,.5,.75,.95].map(p=>{const raw=bins.map(a=>pct(a,p));return raw.map((_,i)=>{let s=0,c=0;for(let k=-3;k<=3;k++){const v=raw[(i+k+288)%288];if(!isNaN(v)){s+=v;c++}}return c?s/c:NaN})});
+  // heatmap (Mon..Sun x 24)
+  const H=Array.from({length:7},()=>Array.from({length:24},()=>({n:0,in:0,low:0,sum:0})));
+  for(const x of r){const d=new Date(x.t),c=H[(d.getDay()+6)%7][d.getHours()];c.n++;c.sum+=x.g;if(x.g>=70&&x.g<=180)c.in++;if(x.g<70)c.low++}
+  // episodes
+  const ep=[];
+  const scan=(test,minDur,kind)=>{let s=null,last=null,ext=null;
+    const close=()=>{if(s&&last.t-s.t>=minDur)ep.push({kind,start:s.t,end:last.t,ext});s=null};
+    for(const x of r){if(test(x.g)){if(s&&x.t-last.t>15*6e4)close();if(!s){s=x;ext=x.g}ext=kind==='low'?Math.min(ext,x.g):Math.max(ext,x.g);last=x}else if(s)close()}
+    if(s)close()};
+  scan(v=>v<70,15*6e4,'low'); scan(v=>v>250,120*6e4,'high');
+  ep.sort((a,b)=>b.start-a.start);
+  // per day
+  const dmap=new Map();
+  for(const x of r){const d=new Date(x.t);d.setHours(0,0,0,0);const k=d.getTime();if(!dmap.has(k))dmap.set(k,[]);dmap.get(k).push(x)}
+  const tx=new Map();
+  for(const x of tr){const d=new Date(x.t);d.setHours(0,0,0,0);const k=d.getTime();const o=tx.get(k)||{carbs:0,ins:0};o.carbs+=x.carbs;o.ins+=x.ins;tx.set(k,o)}
+  return {start,end,r,g,mean,sd,cv:sd/mean,gmi:3.31+.02392*mean,b,P,H,ep,dmap,tx,coverage:Math.min(1,r.length/(days*288))};
+}
+
+/* ---------- insights ---------- */
+function insights(A){
+  const out=[], r=A.r; if(r.length<288) return [{sev:'info',t:'Not enough readings yet',d:'Load at least a day of CGM data to find patterns.'}];
+  const lows=A.ep.filter(e=>e.kind==='low'), highs=A.ep.filter(e=>e.kind==='high');
+  const days=A.dmap.size||1;
+  // low hotspot
+  if(lows.length>=3){const w=new Array(8).fill(0);lows.forEach(e=>w[Math.floor(new Date(e.start).getHours()/3)]++);
+    const i=w.indexOf(Math.max(...w)),share=w[i]/lows.length;
+    if(share>=.3)out.push({sev:'bad',t:`${Math.round(share*100)}% of lows start between ${hh(i*3)} and ${hh(i*3+3)}`,d:`${w[i]} of ${lows.length} low episodes in this window. ${i<2?'Overnight lows often point at evening basal or late correction boluses.':i>=5?'Afternoon lows often line up with activity or lunch bolus tail.':'Check what happens in the hours before.'}`});}
+  // time below
+  const tbr=A.b.vlow+A.b.low;
+  out.push(tbr>.04?{sev:'bad',t:`Time below range is ${(tbr*100).toFixed(1)}%`,d:'Above the consensus limit of 4%. Lows are the first thing to fix before tightening highs.'}
+                  :{sev:'ok',t:`Time below range is ${(tbr*100).toFixed(1)}%`,d:'Within the consensus limit of 4%.'});
+  // high window
+  let best=-1,bi=0;for(let i=0;i<8;i++){const s=A.P[2].slice(i*36,i*36+36).filter(v=>!isNaN(v));const m=s.reduce((a,b)=>a+b,0)/(s.length||1);if(m>best){best=m;bi=i}}
+  if(best>170)out.push({sev:'warn',t:`Highest median between ${hh(bi*3)} and ${hh(bi*3+3)}`,d:`Median glucose averages ${fmt(best)} ${U()} in this window. ${bi>=4&&bi<=7?'A post-meal pattern: pre-bolus timing or carb ratio are common levers.':'Look at basal and morning routines.'}`});
+  // weekday vs weekend
+  let wk={n:0,i:0},we={n:0,i:0};for(const x of r){const d=new Date(x.t).getDay(),o=(d===0||d===6)?we:wk;o.n++;if(x.g>=70&&x.g<=180)o.i++}
+  if(wk.n&&we.n){const diff=(we.i/we.n-wk.i/wk.n)*100;if(Math.abs(diff)>=5)out.push({sev:diff<0?'warn':'info',t:`Weekends are ${Math.abs(diff).toFixed(0)} points ${diff<0?'worse':'better'} in range`,d:`Weekdays ${(wk.i/wk.n*100).toFixed(0)}% vs weekends ${(we.i/we.n*100).toFixed(0)}% time in range.`})}
+  // overnight
+  let on={n:0,i:0};for(const x of r){if(new Date(x.t).getHours()<6){on.n++;if(x.g>=70&&x.g<=180)on.i++}}
+  if(on.n)out.push({sev:on.i/on.n>=.7?'ok':'warn',t:`Nights (00–06) are ${(on.i/on.n*100).toFixed(0)}% in range`,d:on.i/on.n>=.7?'Stable nights give a good base for the day.':'Nights are the easiest place for a loop to gain time in range once basal fits.'});
+  // variability
+  out.push(A.cv>.36?{sev:'warn',t:`Variability is high (CV ${(A.cv*100).toFixed(0)}%)`,d:'Above 36% is linked to more hypos. Smoother meals or earlier boluses usually bring it down.'}:{sev:'ok',t:`Variability is stable (CV ${(A.cv*100).toFixed(0)}%)`,d:'At or below the 36% target.'});
+  // trend first vs second half
+  const mid=A.start+(A.end-A.start)/2;let h1={n:0,i:0},h2={n:0,i:0};for(const x of r){const o=x.t<mid?h1:h2;o.n++;if(x.g>=70&&x.g<=180)o.i++}
+  if(h1.n>200&&h2.n>200){const d=(h2.i/h2.n-h1.i/h1.n)*100;if(Math.abs(d)>=3)out.push({sev:d>0?'ok':'warn',t:`Time in range ${d>0?'up':'down'} ${Math.abs(d).toFixed(0)} points in the second half`,d:`${(h1.i/h1.n*100).toFixed(0)}% in the first half of the period, ${(h2.i/h2.n*100).toFixed(0)}% in the second.`})}
+  if(highs.length)out.push({sev:'warn',t:`${highs.length} long high${highs.length>1?'s':''} above ${fmt(250)} for 2+ hours`,d:`About ${(highs.length/days*7).toFixed(1)} per week. Often a missed bolus, site problem or illness.`});
+  const order={bad:0,warn:1,info:2,ok:3};return out.sort((a,b)=>order[a.sev]-order[b.sev]);
+}
+const hh=h=>String(h%24).padStart(2,'0')+':00';
+
+/* ---------- render ---------- */
+const ZONES=[['vlow','Very low','<54','<1%'],['low','Low','54–69','<4%'],['in','In range','70–180','>70%'],['high','High','181–250','<25%'],['vhigh','Very high','>250','<5%']];
+const zr=s=>S.units==='mmol'?s.replace(/\d+/g,m=>(m/MG).toFixed(1)):s;
+function renderTIR(A){
+  $('tirbar').innerHTML=ZONES.map(([k])=>`<div style="flex:${A.b[k]};background:var(--${k})"></div>`).join('');
+  $('tirrows').innerHTML=ZONES.map(([k,n,rg,t])=>`<div class="tirrow ${k==='in'?'main':''}"><i style="background:var(--${k})"></i><span>${n} <span class="sub" style="display:inline">${zr(rg)}</span></span><span class="tgt">target ${t}</span><span class="pct">${(A.b[k]*100).toFixed(k==='vlow'?1:0)}%</span></div>`).join('');
+}
+function renderKPI(A){
+  const cvc=A.cv<=.36?'ok':'warn', gmic=A.gmi<7?'ok':A.gmi<8?'warn':'bad', covc=A.coverage>=.7?'ok':'warn';
+  const items=[
+    ['Average glucose',`${fmt(A.mean)}<small>${U()}</small>`,'', `SD ${fmt(A.sd)}`],
+    ['GMI (est. A1c)',`${A.gmi.toFixed(1)}<small>%</small>`,gmic,`${Math.round((A.gmi-2.15)*10.929)} mmol/mol`],
+    ['Variability (CV)',`${(A.cv*100).toFixed(0)}<small>%</small>`,cvc,'target ≤ 36%'],
+    ['Sensor coverage',`${(A.coverage*100).toFixed(0)}<small>%</small>`,covc,'≥ 70% for reliable stats'],
+    ['Low episodes',`${A.ep.filter(e=>e.kind==='low').length}`,'',`${A.ep.filter(e=>e.kind==='low'&&e.ext<54).length} below ${fmt(54)}`],
+    ['Readings',`${A.r.length.toLocaleString()}`,'',`${A.dmap.size} days`],
+  ];
+  $('kpis').innerHTML=items.map(([l,v,c,h])=>`<div class="kpi"><span class="label">${l}</span><span class="v ${c}">${v}</span><span class="h">${h}</span></div>`).join('');
+}
+function yScale(top,h,lo=40,hi=350){return g=>top+(1-(Math.min(hi,Math.max(lo,g))-lo)/(hi-lo))*h}
+function renderAGP(A){
+  const W=900,H=320,m={l:44,r:14,t:12,b:26},iw=W-m.l-m.r,ih=H-m.t-m.b;
+  const x=i=>m.l+i/288*iw, y=yScale(m.t,ih);
+  const band=(a,b)=>{let p='',started=false;for(let i=0;i<288;i++){if(isNaN(a[i]))continue;p+=(started?'L':'M')+x(i).toFixed(1)+','+y(a[i]).toFixed(1);started=true}
+    for(let i=287;i>=0;i--){if(isNaN(b[i]))continue;p+='L'+x(i).toFixed(1)+','+y(b[i]).toFixed(1)}return p+'Z'};
+  const line=a=>{let p='';for(let i=0;i<288;i++){if(isNaN(a[i]))continue;p+=(p?'L':'M')+x(i).toFixed(1)+','+y(a[i]).toFixed(1)}return p};
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Ambulatory glucose profile">`;
+  s+=`<rect x="${m.l}" y="${y(180)}" width="${iw}" height="${y(70)-y(180)}" fill="var(--in)" fill-opacity=".1"/>`;
+  for(const [v,c] of [[54,'--vlow'],[70,'--low'],[180,'--high'],[250,'--vhigh']]){s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(${c})" stroke-opacity=".55" stroke-dasharray="${v===70||v===180?'0':'3 4'}"/><text x="${m.l-6}" y="${y(v)+4}" text-anchor="end">${fmt(v)}</text>`}
+  for(const v of [100,150,300]){s+=`<text x="${m.l-6}" y="${y(v)+4}" text-anchor="end" fill-opacity=".7">${fmt(v)}</text>`}
+  for(let h=0;h<=24;h+=3){const xx=m.l+h/24*iw;s+=`<line x1="${xx}" x2="${xx}" y1="${m.t}" y2="${H-m.b}" stroke="var(--line)"/><text x="${xx}" y="${H-8}" text-anchor="${h===0?'start':h===24?'end':'middle'}">${hh(h)}</text>`}
+  s+=`<path d="${band(A.P[4],A.P[0])}" fill="var(--agp-outer)"/><path d="${band(A.P[3],A.P[1])}" fill="var(--agp-inner)"/>`;
+  s+=`<path d="${line(A.P[2])}" fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linejoin="round"/>`;
+  s+=`<line id="agpcur" x1="0" x2="0" y1="${m.t}" y2="${H-m.b}" stroke="var(--accent)" stroke-width="1.5" visibility="hidden"/>`;
+  s+=`<rect id="agphit" x="${m.l}" y="${m.t}" width="${iw}" height="${ih}" fill="transparent"/></svg>`;
+  $('agp').innerHTML=s;
+  const svg=$('agp').firstChild, tip=$('agptip'), cur=svg.querySelector('#agpcur');
+  const move=ev=>{const pt=ev.touches?ev.touches[0]:ev;const bb=svg.getBoundingClientRect();const vx=(pt.clientX-bb.left)/bb.width*W;
+    const i=Math.max(0,Math.min(287,Math.round((vx-m.l)/iw*288)));if(isNaN(A.P[2][i]))return;
+    cur.setAttribute('x1',x(i));cur.setAttribute('x2',x(i));cur.setAttribute('visibility','visible');
+    const mins=i*5;tip.hidden=false;tip.style.left=(x(i)/W*bb.width)+'px';tip.style.top=(y(A.P[4][i])/H*bb.height)+'px';
+    tip.innerHTML=`<b>${String(Math.floor(mins/60)).padStart(2,'0')}:${String(mins%60).padStart(2,'0')}</b><br>Median ${fmt(A.P[2][i])} · 25–75% ${fmt(A.P[1][i])}–${fmt(A.P[3][i])}<br>5–95% ${fmt(A.P[0][i])}–${fmt(A.P[4][i])} ${U()}`};
+  const hide=()=>{tip.hidden=true;cur.setAttribute('visibility','hidden')};
+  const hit=svg.querySelector('#agphit');hit.addEventListener('mousemove',move);hit.addEventListener('touchmove',move,{passive:true});hit.addEventListener('mouseleave',hide);
+}
+function renderHeat(A){
+  const dn=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  let h='<div></div>'+Array.from({length:24},(_,i)=>`<div class="cl">${i%3===0?String(i).padStart(2,'0'):''}</div>`).join('');
+  A.H.forEach((row,d)=>{h+=`<div class="rl">${dn[d]}</div>`;row.forEach((c,i)=>{const t=c.n?c.in/c.n:0,lw=c.n?c.low/c.n:0;
+    h+=`<div class="c ${lw>.08?'lowflag':''}" title="${dn[d]} ${hh(i)}: ${c.n?Math.round(t*100)+'% in range, mean '+fmt(c.sum/c.n)+' '+U()+(lw?', '+Math.round(lw*100)+'% low':''):'no data'}" style="background:${c.n?`color-mix(in srgb, var(--in) ${Math.round(8+t*92)}%, var(--soft))`:'transparent'}"></div>`})});
+  $('heatmap').innerHTML=h;
+}
+function renderEp(A){
+  const W=460,H=170,m={l:24,r:6,t:8,b:22},iw=W-m.l-m.r,ih=H-m.t-m.b;
+  const lo=new Array(24).fill(0),hi=new Array(24).fill(0);
+  A.ep.forEach(e=>(e.kind==='low'?lo:hi)[new Date(e.start).getHours()]++);
+  const mx=Math.max(2,...lo,...hi),bw=iw/24;
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Episodes by hour">`;
+  const yy=v=>m.t+ih-v/mx*ih;
+  for(const v of [0,Math.ceil(mx/2),mx]){s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${yy(v)}" y2="${yy(v)}" stroke="var(--line)"/><text x="${m.l-6}" y="${yy(v)+4}" text-anchor="end">${v}</text>`}
+  for(let i=0;i<24;i++){const x0=m.l+i*bw;
+    if(lo[i])s+=`<rect x="${x0+bw*.12}" y="${yy(lo[i])}" width="${bw*.36}" height="${ih-(yy(lo[i])-m.t)}" rx="2" fill="var(--low)"/>`;
+    if(hi[i])s+=`<rect x="${x0+bw*.52}" y="${yy(hi[i])}" width="${bw*.36}" height="${ih-(yy(hi[i])-m.t)}" rx="2" fill="var(--vhigh)"/>`;
+    if(i%3===0)s+=`<text x="${x0+bw/2}" y="${H-6}" text-anchor="middle">${String(i).padStart(2,'0')}</text>`}
+  $('epchart').innerHTML=s+'</svg>';
+  const rows=A.ep.slice(0,8).map(e=>{const d=new Date(e.start),dur=Math.round((e.end-e.start)/6e4);
+    return `<tr><td><span class="dot" style="background:var(--${e.kind==='low'?(e.ext<54?'vlow':'low'):'vhigh'})"></span>${e.kind==='low'?'Low':'Long high'}</td><td>${d.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'})}</td><td>${d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</td><td>${dur>=60?Math.floor(dur/60)+' h '+(dur%60)+' m':dur+' min'}</td><td>${e.kind==='low'?'nadir':'peak'} ${fmt(e.ext)}</td></tr>`}).join('');
+  $('eptable').innerHTML=A.ep.length?`<thead><tr><th>Episode</th><th>Day</th><th>Start</th><th>Duration</th><th>Extreme</th></tr></thead><tbody>${rows}</tbody>`:'<tbody><tr><td>No episodes in this period.</td></tr></tbody>';
+}
+function renderTx(A){
+  const keys=[...A.dmap.keys()].sort((a,b)=>a-b);
+  if(!A.tx.size){$('tx').innerHTML='<p class="sub">No carb or bolus entries found in this period.</p>';return}
+  const W=900,H=200,m={l:34,r:34,t:10,b:24},iw=W-m.l-m.r,ih=H-m.t-m.b,bw=iw/keys.length;
+  const vals=keys.map(k=>A.tx.get(k)||{carbs:0,ins:0});
+  const mc=Math.max(50,...vals.map(v=>v.carbs)),mi=Math.max(5,...vals.map(v=>v.ins));
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Daily carbs and bolus">`;
+  for(const f of [0,.5,1]){const y=m.t+ih*(1-f);s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${m.l-6}" y="${y+4}" text-anchor="end">${Math.round(mc*f)}</text><text x="${W-m.r+6}" y="${y+4}">${Math.round(mi*f)}</text>`}
+  vals.forEach((v,i)=>{const x0=m.l+i*bw,gap=Math.min(4,bw*.15);
+    s+=`<rect x="${x0+gap}" y="${m.t+ih*(1-v.carbs/mc)}" width="${bw/2-gap}" height="${ih*v.carbs/mc}" rx="2" fill="var(--high)"><title>${Math.round(v.carbs)} g</title></rect>`;
+    s+=`<rect x="${x0+bw/2}" y="${m.t+ih*(1-v.ins/mi)}" width="${bw/2-gap}" height="${ih*v.ins/mi}" rx="2" fill="var(--accent)"><title>${v.ins.toFixed(1)} U</title></rect>`;
+    const step=Math.ceil(keys.length/10);if(i%step===0)s+=`<text x="${x0+bw/2}" y="${H-6}" text-anchor="middle">${new Date(keys[i]).toLocaleDateString(undefined,{day:'numeric',month:'short'})}</text>`});
+  const tc=vals.reduce((a,v)=>a+v.carbs,0),ti=vals.reduce((a,v)=>a+v.ins,0);
+  $('tx').innerHTML=s+'</svg>'+`<div class="legend" style="margin-top:8px"><span>Average ${Math.round(tc/keys.length)} g carbs and ${(ti/keys.length).toFixed(1)} U bolus per day</span><span>Observed ${ti?(tc/ti).toFixed(1):'–'} g per unit</span></div>`;
+}
+function renderDays(A){
+  const keys=[...A.dmap.keys()].sort((a,b)=>b-a).slice(0,14);
+  $('daysLabel').textContent=`Most recent ${keys.length} days`;
+  const W=260,H=70,y=yScale(4,H-8,40,350);
+  $('days').innerHTML=keys.map((k,idx)=>{const pts=A.dmap.get(k);const inr=pts.filter(p=>p.g>=70&&p.g<=180).length/pts.length;
+    let p='',prev=null;for(const q of pts){const xx=(q.t-k)/DAY*W;p+=(prev&&q.t-prev>15*6e4?'M':p?'L':'M')+xx.toFixed(1)+','+y(q.g).toFixed(1);prev=q.t}
+    const id='c'+idx;
+    return `<div class="day"><div class="dh"><b>${new Date(k).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'})}</b><span class="${inr>=.7?'ok':inr>=.5?'warn':'bad'}">${Math.round(inr*100)}% in range</span></div>
+    <svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><defs>
+      <clipPath id="${id}l"><rect x="0" y="${y(70)}" width="${W}" height="${H}"/></clipPath>
+      <clipPath id="${id}i"><rect x="0" y="${y(180)}" width="${W}" height="${y(70)-y(180)}"/></clipPath>
+      <clipPath id="${id}h"><rect x="0" y="0" width="${W}" height="${y(180)}"/></clipPath></defs>
+      <rect x="0" y="${y(180)}" width="${W}" height="${y(70)-y(180)}" fill="var(--in)" fill-opacity=".09"/>
+      <path d="${p}" fill="none" stroke="var(--low)" stroke-width="1.6" clip-path="url(#${id}l)"/>
+      <path d="${p}" fill="none" stroke="var(--in)" stroke-width="1.6" clip-path="url(#${id}i)"/>
+      <path d="${p}" fill="none" stroke="var(--high)" stroke-width="1.6" clip-path="url(#${id}h)"/></svg></div>`}).join('');
+}
+function renderBanner(){
+  $('banner').innerHTML=S.source==='demo'
+    ?`<span class="chip demo">Demo data</span><span>You are looking at <b>generated example data</b>, not a real person. Connect a Nightscout site to see your own.</span>`
+    :`<span class="chip live">Live</span><span>Showing <b>${S.label}</b>, loaded into this tab only. Reload the page to clear it.</span>`;
+}
+function render(){
+  const A=analyse(S.R,S.T,S.days);
+  $('periodLabel').textContent=`${new Date(A.start).toLocaleDateString(undefined,{day:'numeric',month:'short'})} – ${new Date(A.end).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})} · ${S.days} days`;
+  renderBanner();renderTIR(A);renderKPI(A);
+  $('insights').innerHTML=insights(A).map(i=>`<div class="ins"><span class="sev s-${i.sev}">${{bad:'Act on',warn:'Watch',ok:'Good',info:'Note'}[i.sev]}</span><span class="t">${i.t}</span><span class="d">${i.d}</span></div>`).join('');
+  renderAGP(A);renderHeat(A);renderEp(A);renderTx(A);renderDays(A);
+}
+
+/* ---------- wiring ---------- */
+const pick=(grp,attr,fn)=>$(grp).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  $(grp).querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));fn(b.dataset[attr]);render()});
+pick('range','d',v=>S.days=+v); pick('units','u',v=>{S.units=v;try{localStorage.setItem('nightview-units',v)}catch(_){}});
+try{const u=localStorage.getItem('nightview-units');if(u==='mmol'){S.units=u;document.querySelectorAll('#units button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.u===u))}}catch(_){}
+$('openConnect').addEventListener('click',()=>{const c=$('connect');c.hidden=!c.hidden;if(!c.hidden)$('nsUrl').focus()});
+$('cform').addEventListener('submit',async e=>{
+  e.preventDefault();const st=$('status'),btn=$('loadBtn');st.className='';st.textContent='Loading 90 days from Nightscout…';btn.disabled=true;
+  try{
+    const url=$('nsUrl').value;const d=await loadNS(url,$('nsToken').value.trim(),$('nsSecret').value);
+    if(!d.R.length)throw Object.assign(new Error(),{kind:'empty'});
+    S.R=d.R;S.T=d.T;S.source='live';S.label=new URL(url).host;
+    $('nsSecret').value='';$('nsToken').value='';
+    st.textContent=`Loaded ${d.R.length.toLocaleString()} readings and ${d.T.length.toLocaleString()} treatments.`;render();
+  }catch(err){st.className='err';st.textContent={
+    net:'Could not reach the site. Either the address is wrong, the site blocks requests from other websites (CORS), or this preview blocks outside connections. Live loading works once the app runs on its own domain.',
+    auth:'The site refused access. Add an access token with the readable role, or your API secret.',
+    empty:'The site answered but returned no glucose readings for the last 90 days.',
+    http:'The site returned an error. Check the address points at your Nightscout home page.'}[err.kind]||('Something went wrong: '+err.message)}
+  finally{btn.disabled=false}
+});
+const d=demo(90);S.R=d.R;S.T=d.T;render();
+})();
+</script>
+</body>
+</html>
