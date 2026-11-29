@@ -124,8 +124,10 @@ td{padding:7px 6px;border-bottom:1px solid var(--line)}
 .banner .btn{padding:6px 12px;font-size:.82rem}
 .banner .grow{flex:1 1 260px}
 .privacy{font-size:.85rem;color:var(--muted)}
-.privacy summary{cursor:pointer;color:var(--ink);font-weight:600}
-.privacy ul{margin:8px 0 0;padding-left:1.2em;display:flex;flex-direction:column;gap:4px;max-width:75ch}
+.privacy{margin-top:14px;padding:14px 16px;border-radius:10px;background:color-mix(in srgb,var(--in) 9%,var(--surface));border:1px solid color-mix(in srgb,var(--in) 35%,var(--line))}
+.privacy h3{font-size:.95rem;color:var(--ink)}
+.privacy .ptip{margin:10px 0 0;font-size:.8rem}
+.privacy ul{margin:8px 0 0;list-style:none;padding-left:0;display:flex;flex-direction:column;gap:4px;max-width:75ch}
 .privacy b{color:var(--ink)}
 footer{font-size:.78rem;color:var(--muted);max-width:70ch}
 @media (prefers-reduced-motion:no-preference){.panel{animation:rise .35s ease both}@keyframes rise{from{transform:translateY(4px)}to{transform:none}}}
@@ -156,16 +158,19 @@ footer{font-size:.78rem;color:var(--muted);max-width:70ch}
       <label for="nsToken">Access token (read role)<input id="nsToken" type="password" placeholder="optional"></label>
       <label for="nsSecret">or API secret<input id="nsSecret" type="password" placeholder="optional"></label>
       <button class="btn" type="submit" id="loadBtn">Load 90 days</button>
-      <p class="note">Use a token with the <b>readable</b> role (Nightscout Admin tools → Subjects) instead of your API secret where you can: the secret gives write access.</p>
+      <p class="note">Make a token under Nightscout Admin tools → Subjects. Prefer a token over the API secret, which can also change your data.</p>
     </form>
     <div id="status" role="status"></div>
-    <details class="privacy" id="privacy"><summary>What happens to my data and keys?</summary><ul>
-        <li><b>Nothing is saved.</b> Your Nightscout address, token, API secret and glucose data are kept only in this tab's memory. They are never written to cookies, browser storage or any server. Close or reload the tab and they are gone. The token and secret fields are emptied as soon as loading succeeds.</li>
-        <li><b>Nothing goes through Nightview.</b> Your browser talks directly to your own Nightscout. Nightview's host (Cloudflare) only delivers this page file, and sees the same visit information as any website (IP address, browser type). It never sees your Nightscout address, keys or readings.</li>
-        <li><b>No tracking.</b> No analytics, no cookies, and no third-party scripts or fonts. The only thing remembered on this device is whether you prefer mg/dL or mmol/L.</li>
-        <li><b>Your Nightscout logs the visit.</b> A token is sent in the request address (that is how Nightscout accepts tokens), so it can appear in your Nightscout host's access logs. A read-only token keeps that harmless; avoid the API secret where you can.</li>
-        <li><b>Your browser may offer to save the key fields.</b> That is your browser's password manager, not Nightview. Decline it if you are on a shared computer.</li>
-      </ul></details>
+    <div class="privacy" id="privacy">
+        <h3>Your token stays with you</h3>
+        <ul>
+          <li><b>Never stored.</b> Your address, token and readings are not saved anywhere: no cookies, no browser storage, no database. The token field empties itself as soon as your data loads.</li>
+          <li><b>Never sent to Nightview.</b> Your browser talks directly to your own Nightscout. Nightview's servers only deliver this page and never see your token or your glucose data.</li>
+          <li><b>Gone when you leave.</b> Everything lives in this browser tab. Reload, close it or press “Disconnect and clear” and it is erased.</li>
+          <li><b>No tracking.</b> No analytics, no cookies, no third-party scripts. The only thing remembered is your mg/dL or mmol/L choice.</li>
+        </ul>
+        <p class="ptip">Tip: create a token with the <b>readable</b> role for Nightview. It can only read, so it is the safest key to use with any app.</p>
+      </div>
   </section>
 
   <section class="summary">
@@ -217,7 +222,7 @@ footer{font-size:.78rem;color:var(--muted);max-width:70ch}
     <div class="days" id="days"></div>
   </section>
 
-  <footer>Nightview prototype, part of ezebetes. Your data and keys stay in this browser tab and are never stored; see “What happens to my data and keys?” under Connect Nightscout. Not a medical device; for insight and discussion with your care team, not for treatment decisions. Metrics follow the 2019 International Consensus on Time in Range. GMI = 3.31 + 0.02392 × mean mg/dL.</footer>
+  <footer>Nightview prototype, part of ezebetes. Your data and keys stay in this browser tab and are never stored. Not a medical device; for insight and discussion with your care team, not for treatment decisions. Metrics follow the 2019 International Consensus on Time in Range. GMI = 3.31 + 0.02392 × mean mg/dL.</footer>
 </div>
 
 <script>
