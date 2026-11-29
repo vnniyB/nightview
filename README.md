@@ -9,7 +9,9 @@ Part of **ezebetes**. Planned home: `nightview.ezebetes.com`.
 - Static single page (`public/index.html`), no build step.
 - Opens on **generated demo data**. "Connect Nightscout" fetches the last 90 days straight from the user's Nightscout API v1 (`/api/v1/entries/sgv.json`, `/api/v1/treatments.json`) **from the browser**.
 - Auth: a Nightscout access token (`?token=`, readable role recommended) or the API secret (sent as SHA-1 in the `api-secret` header). Credentials live only in the tab's memory.
-- No server-side storage, no analytics, no cookies. `Referrer-Policy: no-referrer` so the user's Nightscout address isn't leaked to font hosts.
+- Nothing is stored: address, token, secret and readings live only in the tab's JS memory (cleared on reload or "Disconnect and clear"). The only `localStorage` key is `nightview-units`.
+- No third-party requests: fonts are self-hosted (`public/fonts`, SIL OFL), no analytics, no cookies. Cloudflare serves the static file only; Nightscout requests go browser → Nightscout directly.
+- Demo data is watermarked "DEMO DATA" on every chart until a Nightscout site is connected.
 
 ## Known gaps
 

@@ -6,9 +6,9 @@
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="Nightview turns your Nightscout data into clear trend graphs and patterns. Runs in your browser; nothing is stored on a server.">
 <title>Nightview</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
 <style>
+@font-face{font-family:"Inter";src:url("fonts/inter.woff2") format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Space Grotesk";src:url("fonts/space-grotesk.woff2") format("woff2");font-weight:300 700;font-display:swap}
 html{color-scheme:light}body{margin:0}[hidden]{display:none!important}img{max-width:100%}
 /* Layout: one calm column of instrument panels; summary first, then the 24h profile, then patterns, then day-by-day. */
 :root{
@@ -92,7 +92,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 svg{display:block;width:100%;height:auto}
 svg text{fill:var(--muted);font:11px var(--f-body)}
 .chartbox{position:relative}
-.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:.78rem;padding:7px 9px;border-radius:7px;line-height:1.45;white-space:nowrap;transform:translate(-50%,-110%);top:0}
+.tip{z-index:4;position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:.78rem;padding:7px 9px;border-radius:7px;line-height:1.45;white-space:nowrap;transform:translate(-50%,-110%);top:0}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.78rem;color:var(--muted)}
 .legend span{display:inline-flex;align-items:center;gap:6px}
 .legend i{width:14px;height:10px;border-radius:2px;display:inline-block}
@@ -117,6 +117,18 @@ td{padding:7px 6px;border-bottom:1px solid var(--line)}
 .day{border:1px solid var(--line);border-radius:10px;padding:10px 12px 6px}
 .day .dh{display:flex;justify-content:space-between;font-size:.82rem}
 .day .dh b{font-weight:600}
+/* demo watermark */
+.is-demo .wm{position:relative;overflow:hidden}
+.is-demo .wm::after{content:"DEMO DATA";position:absolute;left:50%;top:55%;transform:translate(-50%,-50%) rotate(-12deg);font:700 clamp(1.6rem,5.5vw,4rem)/1 var(--f-display);letter-spacing:.16em;color:var(--high);opacity:.2;pointer-events:none;white-space:nowrap;border:.08em solid currentColor;padding:.18em .45em;border-radius:.25em;z-index:3}
+.banner.demo{background:color-mix(in srgb,var(--high) 22%,var(--surface));border:1px solid var(--high)}
+.banner .btn{padding:6px 12px;font-size:.82rem}
+.banner .grow{flex:1 1 260px}
+.privacy{font-size:.85rem;color:var(--muted)}
+.privacy{margin-top:14px;padding:14px 16px;border-radius:10px;background:color-mix(in srgb,var(--in) 9%,var(--surface));border:1px solid color-mix(in srgb,var(--in) 35%,var(--line))}
+.privacy h3{font-size:.95rem;color:var(--ink)}
+.privacy .ptip{margin:10px 0 0;font-size:.8rem}
+.privacy ul{margin:8px 0 0;list-style:none;padding-left:0;display:flex;flex-direction:column;gap:4px;max-width:75ch}
+.privacy b{color:var(--ink)}
 footer{font-size:.78rem;color:var(--muted);max-width:70ch}
 @media (prefers-reduced-motion:no-preference){.panel{animation:rise .35s ease both}@keyframes rise{from{transform:translateY(4px)}to{transform:none}}}
 </style>
@@ -140,34 +152,44 @@ footer{font-size:.78rem;color:var(--muted);max-width:70ch}
   <div class="banner" id="banner"></div>
 
   <section class="panel" id="connect" hidden>
-    <div class="panel-head"><div><h2>Connect your Nightscout</h2><p class="sub">Your browser talks to your Nightscout site directly. Nothing is sent to or stored on Nightview servers.</p></div></div>
+    <div class="panel-head"><div><h2>Connect your Nightscout</h2><p class="sub">Your browser downloads your data straight from your Nightscout and analyses it in this tab. Nothing is uploaded or saved.</p></div></div>
     <form id="cform" autocomplete="off">
       <label for="nsUrl">Nightscout address<input id="nsUrl" type="url" placeholder="https://yoursite.example.com" required></label>
       <label for="nsToken">Access token (read role)<input id="nsToken" type="password" placeholder="optional"></label>
       <label for="nsSecret">or API secret<input id="nsSecret" type="password" placeholder="optional"></label>
       <button class="btn" type="submit" id="loadBtn">Load 90 days</button>
-      <p class="note">Use a token with the <b>readable</b> role (Nightscout Admin tools → Subjects) instead of your API secret where you can: the secret gives write access. Credentials stay in this tab's memory and are gone when you close it.</p>
+      <p class="note">Make a token under Nightscout Admin tools → Subjects. Prefer a token over the API secret, which can also change your data.</p>
     </form>
     <div id="status" role="status"></div>
+    <div class="privacy" id="privacy">
+        <h3>Your token stays with you</h3>
+        <ul>
+          <li><b>Never stored.</b> Your address, token and readings are not saved anywhere: no cookies, no browser storage, no database. The token field empties itself as soon as your data loads.</li>
+          <li><b>Never sent to Nightview.</b> Your browser talks directly to your own Nightscout. Nightview's servers only deliver this page and never see your token or your glucose data.</li>
+          <li><b>Gone when you leave.</b> Everything lives in this browser tab. Reload, close it or press “Disconnect and clear” and it is erased.</li>
+          <li><b>No tracking.</b> No analytics, no cookies, no third-party scripts. The only thing remembered is your mg/dL or mmol/L choice.</li>
+        </ul>
+        <p class="ptip">Tip: create a token with the <b>readable</b> role for Nightview. It can only read, so it is the safest key to use with any app.</p>
+      </div>
   </section>
 
   <section class="summary">
-    <div class="panel">
+    <div class="panel wm">
       <div class="panel-head"><div><h2>Time in ranges</h2><p class="sub" id="periodLabel"></p></div><span class="label">Consensus targets</span></div>
       <div class="tir"><div class="tirbar" id="tirbar"></div><div class="tirrows" id="tirrows"></div></div>
     </div>
-    <div class="panel">
+    <div class="panel wm">
       <div class="panel-head"><h2>Glucose statistics</h2></div>
       <div class="kpis" id="kpis"></div>
     </div>
   </section>
 
-  <section class="panel">
+  <section class="panel wm">
     <div class="panel-head"><div><h2>What stands out</h2><p class="sub">Patterns found automatically in this period. Talk to your care team before changing settings.</p></div></div>
     <div class="insights" id="insights"></div>
   </section>
 
-  <section class="panel">
+  <section class="panel wm">
     <div class="panel-head">
       <div><h2>Ambulatory glucose profile</h2><p class="sub">Every day of the period stacked onto one 24-hour clock</p></div>
       <div class="legend"><span><i style="background:var(--agp-outer)"></i>5–95%</span><span><i style="background:var(--agp-inner)"></i>25–75%</span><span><i style="background:var(--ink);height:3px"></i>Median</span><span><i style="background:var(--in);opacity:.25"></i>Target</span></div>
@@ -176,12 +198,12 @@ footer{font-size:.78rem;color:var(--muted);max-width:70ch}
   </section>
 
   <section class="two">
-    <div class="panel">
+    <div class="panel wm">
       <div class="panel-head"><div><h2>Week × hour</h2><p class="sub">Share of time in range, by weekday and hour</p></div></div>
       <div class="hm" id="heatmap"></div>
       <div class="scale"><span>0%</span><span class="ramp"></span><span>100% in range</span><span style="margin-left:10px"><span class="dot" style="background:var(--low)"></span>over 8% of time low</span></div>
     </div>
-    <div class="panel">
+    <div class="panel wm">
       <div class="panel-head"><div><h2>Lows and long highs</h2><p class="sub">When episodes start, by hour of day</p></div>
         <div class="legend"><span><i style="background:var(--low)"></i>Low &lt;70 for 15+ min</span><span><i style="background:var(--vhigh)"></i>&gt;250 for 2+ h</span></div></div>
       <div id="epchart"></div>
@@ -189,18 +211,18 @@ footer{font-size:.78rem;color:var(--muted);max-width:70ch}
     </div>
   </section>
 
-  <section class="panel" id="txpanel">
+  <section class="panel wm" id="txpanel">
     <div class="panel-head"><div><h2>Carbs and bolus insulin</h2><p class="sub">Daily totals from Nightscout treatments. Basal is not included.</p></div>
       <div class="legend"><span><i style="background:var(--high)"></i>Carbs (g)</span><span><i style="background:var(--accent)"></i>Bolus (U)</span></div></div>
     <div id="tx"></div>
   </section>
 
-  <section class="panel">
+  <section class="panel wm">
     <div class="panel-head"><div><h2>Day by day</h2><p class="sub" id="daysLabel"></p></div></div>
     <div class="days" id="days"></div>
   </section>
 
-  <footer>Nightview prototype, part of ezebetes. Not a medical device; for insight and discussion with your care team, not for treatment decisions. Metrics follow the 2019 International Consensus on Time in Range. GMI = 3.31 + 0.02392 × mean mg/dL.</footer>
+  <footer>Nightview prototype, part of ezebetes. Your data and keys stay in this browser tab and are never stored. Not a medical device; for insight and discussion with your care team, not for treatment decisions. Metrics follow the 2019 International Consensus on Time in Range. GMI = 3.31 + 0.02392 × mean mg/dL.</footer>
 </div>
 
 <script>
@@ -439,13 +461,16 @@ function renderDays(A){
       <path d="${p}" fill="none" stroke="var(--high)" stroke-width="1.6" clip-path="url(#${id}h)"/></svg></div>`}).join('');
 }
 function renderBanner(){
-  $('banner').innerHTML=S.source==='demo'
-    ?`<span class="chip demo">Demo data</span><span>You are looking at <b>generated example data</b>, not a real person. Connect a Nightscout site to see your own.</span>`
-    :`<span class="chip live">Live</span><span>Showing <b>${S.label}</b>, loaded into this tab only. Reload the page to clear it.</span>`;
+  const b=$('banner'), demo=S.source==='demo';
+  b.className='banner'+(demo?' demo':'');
+  b.innerHTML=demo
+    ?`<span class="chip demo">Demo data</span><span class="grow"><b>These graphs show made-up example data, not anyone's real readings.</b> Connect your Nightscout to see your own.</span><button class="btn" type="button" data-act="connect">Connect Nightscout</button>`
+    :`<span class="chip live">Your data</span><span class="grow">Showing <b>${S.label}</b>. Held in this tab only and never saved.</span><button class="btn ghost" type="button" data-act="disconnect">Disconnect and clear</button>`;
 }
 function render(){
   const A=analyse(S.R,S.T,S.days);
   $('periodLabel').textContent=`${new Date(A.start).toLocaleDateString(undefined,{day:'numeric',month:'short'})} – ${new Date(A.end).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})} · ${S.days} days`;
+  document.body.classList.toggle('is-demo',S.source==='demo');document.title=S.source==='demo'?'Nightview · demo data':'Nightview';
   renderBanner();renderTIR(A);renderKPI(A);
   $('insights').innerHTML=insights(A).map(i=>`<div class="ins"><span class="sev s-${i.sev}">${{bad:'Act on',warn:'Watch',ok:'Good',info:'Note'}[i.sev]}</span><span class="t">${i.t}</span><span class="d">${i.d}</span></div>`).join('');
   renderAGP(A);renderHeat(A);renderEp(A);renderTx(A);renderDays(A);
@@ -456,7 +481,11 @@ const pick=(grp,attr,fn)=>$(grp).addEventListener('click',e=>{const b=e.target.c
   $(grp).querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));fn(b.dataset[attr]);render()});
 pick('range','d',v=>S.days=+v); pick('units','u',v=>{S.units=v;try{localStorage.setItem('nightview-units',v)}catch(_){}});
 try{const u=localStorage.getItem('nightview-units');if(u==='mmol'){S.units=u;document.querySelectorAll('#units button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.u===u))}}catch(_){}
-$('openConnect').addEventListener('click',()=>{const c=$('connect');c.hidden=!c.hidden;if(!c.hidden)$('nsUrl').focus()});
+const openConnect=()=>{const c=$('connect');c.hidden=false;c.scrollIntoView({block:'nearest'});$('nsUrl').focus()};
+$('openConnect').addEventListener('click',()=>{const c=$('connect');if(c.hidden)openConnect();else c.hidden=true});
+$('banner').addEventListener('click',e=>{const a=e.target.closest('button')?.dataset.act;
+  if(a==='connect')openConnect();
+  if(a==='disconnect'){const d=demo(90);S.R=d.R;S.T=d.T;S.source='demo';S.label='';$('nsUrl').value='';$('nsToken').value='';$('nsSecret').value='';$('status').textContent='Disconnected. Your data was cleared from this tab.';render()}});
 $('cform').addEventListener('submit',async e=>{
   e.preventDefault();const st=$('status'),btn=$('loadBtn');st.className='';st.textContent='Loading 90 days from Nightscout…';btn.disabled=true;
   try{
