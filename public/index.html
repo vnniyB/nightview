@@ -55,6 +55,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 .chip{display:inline-block;font-size:.72rem;font-weight:600;letter-spacing:.04em;text-transform:uppercase;padding:2px 8px;border-radius:99px;background:var(--soft);color:var(--muted)}
 .chip.demo{background:var(--high);color:#2a1a00}
 .chip.live{background:var(--in);color:#fff}
+.chip.relay{background:var(--accent-soft);color:var(--accent);border:1px solid var(--accent)}
 /* connect */
 #connect form{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:12px;align-items:end}
 #connect label{display:flex;flex-direction:column;gap:4px;font-size:.8rem;color:var(--muted);font-weight:500;min-width:0}
@@ -176,8 +177,8 @@ footer{font-size:.78rem;color:var(--muted);max-width:70ch}
         <h3>Your token stays with you</h3>
         <ul>
           <li><b>Never stored.</b> Your address, token and readings are not saved anywhere: no cookies, no browser storage, no database. The token field empties itself as soon as your data loads.</li>
-          <li><b>Sent only to your Nightscout.</b> Your browser talks directly to your own Nightscout. Nightview's servers only deliver this page and never see your token or your glucose data.</li>
-          <li><b>Unless you choose the relay.</b> If your Nightscout blocks other websites, you can opt to connect through Nightview. The request then passes through Nightview's server once on its way to your Nightscout, and is never stored or logged.</li>
+          <li><b>Sent straight to your Nightscout.</b> Your browser talks directly to your own Nightscout. Nightview's servers only deliver this page and never see your token or your glucose data.</li>
+          <li><b>Relay only when needed.</b> Many Nightscout sites block direct access from other websites. When that happens, Nightview automatically loads your data through its own relay and tells you so. Your token and readings then pass through Nightview's server in transit, on their way to your browser, and are never stored or logged.</li>
           <li><b>Gone when you leave.</b> Everything lives in this browser tab. Reload, close it or press “Disconnect and clear” and it is erased.</li>
           <li><b>No tracking.</b> No analytics, no cookies, no third-party scripts. The only thing remembered is your mg/dL or mmol/L choice.</li>
         </ul>
@@ -295,6 +296,7 @@ async function loadNS(url,token,secret,viaRelay){
   const get=async p=>{
     let res;
     try{res=await fetch(q(p))}catch(e){const x=new Error('net');x.kind='net';throw x}
+    if(viaRelay&&res.status===502){const x=new Error('net');x.kind='net';throw x}
     if(res.status===401||res.status===403){const x=new Error('auth');x.kind='auth';throw x}
     if(!res.ok){const x=new Error('http '+res.status);x.kind='http';throw x}
     return res.json();
@@ -482,7 +484,7 @@ function renderBanner(){
   b.className='banner'+(demo?' demo':'');
   b.innerHTML=demo
     ?`<span class="chip demo">Demo data</span><span class="grow"><b>These graphs show made-up example data, not anyone's real readings.</b> Connect your Nightscout to see your own.</span><button class="btn" type="button" data-act="connect">Connect Nightscout</button>`
-    :`<span class="chip live">Your data</span><span class="grow">Showing <b>${S.label}</b>. Held in this tab only and never saved.</span><button class="btn ghost" type="button" data-act="disconnect">Disconnect and clear</button>`;
+    :`<span class="chip live">Your data</span><span class="grow">Showing <b>${S.label}</b>${S.relay?' <span class="chip relay" title="Your Nightscout blocks direct access from other websites, so this data came through the Nightview relay. Nothing was stored or logged.">via Nightview relay</span>':''}. Held in this tab only and never saved.</span><button class="btn ghost" type="button" data-act="disconnect">Disconnect and clear</button>`;
 }
 function render(){
   const A=analyse(S.R,S.T,S.days);
@@ -502,26 +504,21 @@ const openConnect=()=>{const c=$('connect');c.hidden=false;c.scrollIntoView({blo
 $('openConnect').addEventListener('click',()=>{const c=$('connect');if(c.hidden)openConnect();else c.hidden=true});
 $('banner').addEventListener('click',e=>{const a=e.target.closest('button')?.dataset.act;
   if(a==='connect')openConnect();
-  if(a==='disconnect'){const d=demo(90);S.R=d.R;S.T=d.T;S.source='demo';S.label='';$('nsUrl').value='';$('nsToken').value='';$('nsSecret').value='';$('status').textContent='Disconnected. Your data was cleared from this tab.';render()}});
+  if(a==='disconnect'){const d=demo(90);S.R=d.R;S.T=d.T;S.source='demo';S.label='';S.relay=false;$('nsUrl').value='';$('nsToken').value='';$('nsSecret').value='';$('status').textContent='Disconnected. Your data was cleared from this tab.';render()}});
 async function doLoad(viaRelay){
-  const st=$('status'),btn=$('loadBtn');st.className='';st.textContent=viaRelay?'Loading 90 days through the Nightview relay…':'Loading 90 days from Nightscout…';btn.disabled=true;
+  const st=$('status'),btn=$('loadBtn');st.className='';st.textContent=viaRelay?'Your Nightscout blocks direct access from other websites, so Nightview is loading it through its relay instead…':'Loading 90 days from Nightscout…';btn.disabled=true;
   try{
     const url=$('nsUrl').value;const d=await loadNS(url,$('nsToken').value.trim(),$('nsSecret').value,viaRelay);
     if(!d.R.length)throw Object.assign(new Error(),{kind:'empty'});
-    S.R=d.R;S.T=d.T;S.source='live';S.label=new URL(url).host+(viaRelay?' (via relay)':'');
+    S.R=d.R;S.T=d.T;S.source='live';S.label=new URL(url).host;S.relay=!!viaRelay;
     $('nsSecret').value='';$('nsToken').value='';
-    st.textContent=`Loaded ${d.R.length.toLocaleString()} readings and ${d.T.length.toLocaleString()} treatments.`;render();
+    st.textContent=`Loaded ${d.R.length.toLocaleString()} readings and ${d.T.length.toLocaleString()} treatments${viaRelay?' through the Nightview relay':''}.`;render();
   }catch(err){st.className='err';
     if(err.kind==='net'&&!viaRelay){
-      st.innerHTML='';
-      const p1=document.createElement('p');p1.style.margin='0 0 8px';
-      p1.textContent='Your Nightscout does not let other websites read it. You have two options:';
-      const ul=document.createElement('ul');ul.style.cssText='margin:0 0 10px;color:var(--ink)';
-      ul.innerHTML='<li><b>Allow Nightview on your Nightscout:</b> add the word <code>cors</code> to its ENABLE setting, restart it, and load again. Your token then never leaves your browser except to your Nightscout.</li><li><b>Connect through Nightview:</b> Nightview\'s server forwards the request for you. Your token and readings pass through it once and are never stored or logged.</li>';
-      const b=document.createElement('button');b.type='button';b.className='btn ghost';b.textContent='Connect through Nightview';b.addEventListener('click',()=>doLoad(true));
-      st.append(p1,ul,b);
+      // Browsers can't tell a CORS block from a network error, so any failed direct fetch falls back to the relay.
+      return await doLoad(true);
     }else st.textContent={
-    net:'The Nightview relay could not be reached. Check your connection and try again.',
+    net:'Could not reach your Nightscout, directly or through the Nightview relay. Check the address and your connection, then try again.',
     auth:'The site refused access. Add an access token with the readable role, or your API secret.',
     empty:'The site answered but returned no glucose readings for the last 90 days.',
     http:viaRelay?'The relay reached your site but it returned an error. Check the address points at your Nightscout home page.':'The site returned an error. Check the address points at your Nightscout home page.'}[err.kind]||('Something went wrong: '+err.message)}
