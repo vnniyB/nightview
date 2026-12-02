@@ -283,12 +283,15 @@ async function sha1(s){const b=await crypto.subtle.digest('SHA-1',new TextEncode
 async function loadNS(url,token,secret){
   const base=url.trim().replace(/\/+$/,'');
   const from=Date.now()-90*DAY;
-  const headers={Accept:'application/json'};
-  if(secret) headers['api-secret']=await sha1(secret);
-  const q=(p)=>base+p+(token?(p.includes('?')?'&':'?')+'token='+encodeURIComponent(token):'');
+  // Credentials go in the query string, not headers: Nightscout's CORS mode only allows a few
+  // request headers, and a plain GET with no custom headers needs no preflight.
+  const auth=[];
+  if(token) auth.push('token='+encodeURIComponent(token));
+  if(secret) auth.push('secret='+(await sha1(secret)));
+  const q=(p)=>base+p+(auth.length?(p.includes('?')?'&':'?')+auth.join('&'):'');
   const get=async p=>{
     let res;
-    try{res=await fetch(q(p),{headers})}catch(e){const x=new Error('net');x.kind='net';throw x}
+    try{res=await fetch(q(p))}catch(e){const x=new Error('net');x.kind='net';throw x}
     if(res.status===401||res.status===403){const x=new Error('auth');x.kind='auth';throw x}
     if(!res.ok){const x=new Error('http '+res.status);x.kind='http';throw x}
     return res.json();
@@ -506,7 +509,7 @@ $('cform').addEventListener('submit',async e=>{
     $('nsSecret').value='';$('nsToken').value='';
     st.textContent=`Loaded ${d.R.length.toLocaleString()} readings and ${d.T.length.toLocaleString()} treatments.`;render();
   }catch(err){st.className='err';st.textContent={
-    net:'Could not reach the site. Either the address is wrong, the site blocks requests from other websites (CORS), or this preview blocks outside connections. Live loading works once the app runs on its own domain.',
+    net:'Your Nightscout did not let Nightview read it. Most Nightscout sites block other websites until you allow it: add the word cors to your Nightscout ENABLE setting (for example ENABLE="careportal basal cors"), restart Nightscout, then try again. If cors is already on, check the address.',
     auth:'The site refused access. Add an access token with the readable role, or your API secret.',
     empty:'The site answered but returned no glucose readings for the last 90 days.',
     http:'The site returned an error. Check the address points at your Nightscout home page.'}[err.kind]||('Something went wrong: '+err.message)}
