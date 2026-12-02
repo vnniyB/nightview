@@ -16,6 +16,7 @@ html{color-scheme:light}body{margin:0}[hidden]{display:none!important}img{max-wi
   --accent:#3A4FD0; --accent-soft:#E6E9FB;
   --vlow:#9B1C31; --low:#E0485A; --in:#1E9B73; --high:#EBA22A; --vhigh:#D2652A;
   --agp-outer:rgba(58,79,208,.13); --agp-inner:rgba(58,79,208,.30);
+  --demo-a:rgba(255,248,232,.86); --demo-b:rgba(250,232,196,.86); --demo-ink:#8A5200;
   --f-display:"Space Grotesk",ui-sans-serif,system-ui,sans-serif;
   --f-body:"Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
 }
@@ -23,12 +24,12 @@ html{color-scheme:light}body{margin:0}[hidden]{display:none!important}img{max-wi
   --bg:#0D161B; --surface:#142028; --ink:#E5EDF1; --muted:#90A2AD; --line:#243540; --soft:#1A2A33;
   --accent:#93A0FF; --accent-soft:#232C55;
   --vlow:#F0566A; --low:#FF8593; --in:#3CC79A; --high:#F6C25A; --vhigh:#F2904F;
-  --agp-outer:rgba(147,160,255,.14); --agp-inner:rgba(147,160,255,.32); color-scheme:dark}}
+  --agp-outer:rgba(147,160,255,.14); --agp-inner:rgba(147,160,255,.32); --demo-a:rgba(32,26,14,.86); --demo-b:rgba(48,38,18,.86); --demo-ink:#F6C25A; color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#0D161B; --surface:#142028; --ink:#E5EDF1; --muted:#90A2AD; --line:#243540; --soft:#1A2A33;
   --accent:#93A0FF; --accent-soft:#232C55;
   --vlow:#F0566A; --low:#FF8593; --in:#3CC79A; --high:#F6C25A; --vhigh:#F2904F;
-  --agp-outer:rgba(147,160,255,.14); --agp-inner:rgba(147,160,255,.32); color-scheme:dark}
+  --agp-outer:rgba(147,160,255,.14); --agp-inner:rgba(147,160,255,.32); --demo-a:rgba(32,26,14,.86); --demo-b:rgba(48,38,18,.86); --demo-ink:#F6C25A; color-scheme:dark}
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.5;font-variant-numeric:tabular-nums}
 .wrap{max-width:1120px;margin:0 auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:18px}
@@ -118,8 +119,14 @@ td{padding:7px 6px;border-bottom:1px solid var(--line)}
 .day .dh{display:flex;justify-content:space-between;font-size:.82rem}
 .day .dh b{font-weight:600}
 /* demo watermark */
-.is-demo .wm{position:relative;overflow:hidden}
-.is-demo .wm::after{content:"DEMO DATA";position:absolute;left:50%;top:55%;transform:translate(-50%,-50%) rotate(-12deg);font:700 clamp(1.6rem,5.5vw,4rem)/1 var(--f-display);letter-spacing:.16em;color:var(--high);opacity:.2;pointer-events:none;white-space:nowrap;border:.08em solid currentColor;padding:.18em .45em;border-radius:.25em;z-index:3}
+/* demo cover: every chart, statistic and insight gets its own labelled cover while demo data is shown */
+.is-demo :is(.kpi,.tir,.ins,#agpbox,.hm,#epchart,.tscroll,#tx,.day){position:relative}
+.is-demo :is(.kpi,.tir,.ins,#agpbox,.hm,#epchart,.tscroll,#tx,.day)::after{
+  content:"Demo data";position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;
+  border-radius:inherit;pointer-events:none;
+  background:repeating-linear-gradient(-45deg,var(--demo-a) 0 12px,var(--demo-b) 12px 24px);
+  color:var(--demo-ink);font:700 .78rem/1 var(--f-display);letter-spacing:.14em;text-transform:uppercase}
+.is-demo :is(.tir,#agpbox,.hm,#epchart,#tx)::after{font-size:clamp(1rem,2.4vw,1.5rem)}
 .banner.demo{background:color-mix(in srgb,var(--high) 22%,var(--surface));border:1px solid var(--high)}
 .banner .btn{padding:6px 12px;font-size:.82rem}
 .banner .grow{flex:1 1 260px}
