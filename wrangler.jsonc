@@ -5,5 +5,7 @@
   "assets": {
     "directory": "./public",
     "not_found_handling": "single-page-application"
-  }
+  },
+  // Required by Cloudflare branch previews (npx wrangler preview); empty is fine.
+  "previews": {}
 }
