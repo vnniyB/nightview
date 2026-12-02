@@ -176,7 +176,8 @@ footer{font-size:.78rem;color:var(--muted);max-width:70ch}
         <h3>Your token stays with you</h3>
         <ul>
           <li><b>Never stored.</b> Your address, token and readings are not saved anywhere: no cookies, no browser storage, no database. The token field empties itself as soon as your data loads.</li>
-          <li><b>Never sent to Nightview.</b> Your browser talks directly to your own Nightscout. Nightview's servers only deliver this page and never see your token or your glucose data.</li>
+          <li><b>Sent only to your Nightscout.</b> Your browser talks directly to your own Nightscout. Nightview's servers only deliver this page and never see your token or your glucose data.</li>
+          <li><b>Unless you choose the relay.</b> If your Nightscout blocks other websites, you can opt to connect through Nightview. The request then passes through Nightview's server once on its way to your Nightscout, and is never stored or logged.</li>
           <li><b>Gone when you leave.</b> Everything lives in this browser tab. Reload, close it or press “Disconnect and clear” and it is erased.</li>
           <li><b>No tracking.</b> No analytics, no cookies, no third-party scripts. The only thing remembered is your mg/dL or mmol/L choice.</li>
         </ul>
@@ -280,7 +281,7 @@ function demo(days){
 
 /* ---------- Nightscout ---------- */
 async function sha1(s){const b=await crypto.subtle.digest('SHA-1',new TextEncoder().encode(s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
-async function loadNS(url,token,secret){
+async function loadNS(url,token,secret,viaRelay){
   const base=url.trim().replace(/\/+$/,'');
   const from=Date.now()-90*DAY;
   // Credentials go in the query string, not headers: Nightscout's CORS mode only allows a few
@@ -288,7 +289,9 @@ async function loadNS(url,token,secret){
   const auth=[];
   if(token) auth.push('token='+encodeURIComponent(token));
   if(secret) auth.push('secret='+(await sha1(secret)));
-  const q=(p)=>base+p+(auth.length?(p.includes('?')?'&':'?')+auth.join('&'):'');
+  const direct=(p)=>base+p+(auth.length?(p.includes('?')?'&':'?')+auth.join('&'):'');
+  // Relay mode: same request, forwarded by Nightview's Worker for sites without cors. Nothing stored.
+  const q=(p)=>viaRelay?'/api/ns?target='+encodeURIComponent(direct(p)):direct(p);
   const get=async p=>{
     let res;
     try{res=await fetch(q(p))}catch(e){const x=new Error('net');x.kind='net';throw x}
@@ -500,21 +503,31 @@ $('openConnect').addEventListener('click',()=>{const c=$('connect');if(c.hidden)
 $('banner').addEventListener('click',e=>{const a=e.target.closest('button')?.dataset.act;
   if(a==='connect')openConnect();
   if(a==='disconnect'){const d=demo(90);S.R=d.R;S.T=d.T;S.source='demo';S.label='';$('nsUrl').value='';$('nsToken').value='';$('nsSecret').value='';$('status').textContent='Disconnected. Your data was cleared from this tab.';render()}});
-$('cform').addEventListener('submit',async e=>{
-  e.preventDefault();const st=$('status'),btn=$('loadBtn');st.className='';st.textContent='Loading 90 days from Nightscout…';btn.disabled=true;
+async function doLoad(viaRelay){
+  const st=$('status'),btn=$('loadBtn');st.className='';st.textContent=viaRelay?'Loading 90 days through the Nightview relay…':'Loading 90 days from Nightscout…';btn.disabled=true;
   try{
-    const url=$('nsUrl').value;const d=await loadNS(url,$('nsToken').value.trim(),$('nsSecret').value);
+    const url=$('nsUrl').value;const d=await loadNS(url,$('nsToken').value.trim(),$('nsSecret').value,viaRelay);
     if(!d.R.length)throw Object.assign(new Error(),{kind:'empty'});
-    S.R=d.R;S.T=d.T;S.source='live';S.label=new URL(url).host;
+    S.R=d.R;S.T=d.T;S.source='live';S.label=new URL(url).host+(viaRelay?' (via relay)':'');
     $('nsSecret').value='';$('nsToken').value='';
     st.textContent=`Loaded ${d.R.length.toLocaleString()} readings and ${d.T.length.toLocaleString()} treatments.`;render();
-  }catch(err){st.className='err';st.textContent={
-    net:'Your Nightscout did not let Nightview read it. Most Nightscout sites block other websites until you allow it: add the word cors to your Nightscout ENABLE setting (for example ENABLE="careportal basal cors"), restart Nightscout, then try again. If cors is already on, check the address.',
+  }catch(err){st.className='err';
+    if(err.kind==='net'&&!viaRelay){
+      st.innerHTML='';
+      const p1=document.createElement('p');p1.style.margin='0 0 8px';
+      p1.textContent='Your Nightscout does not let other websites read it. You have two options:';
+      const ul=document.createElement('ul');ul.style.cssText='margin:0 0 10px;color:var(--ink)';
+      ul.innerHTML='<li><b>Allow Nightview on your Nightscout:</b> add the word <code>cors</code> to its ENABLE setting, restart it, and load again. Your token then never leaves your browser except to your Nightscout.</li><li><b>Connect through Nightview:</b> Nightview\'s server forwards the request for you. Your token and readings pass through it once and are never stored or logged.</li>';
+      const b=document.createElement('button');b.type='button';b.className='btn ghost';b.textContent='Connect through Nightview';b.addEventListener('click',()=>doLoad(true));
+      st.append(p1,ul,b);
+    }else st.textContent={
+    net:'The Nightview relay could not be reached. Check your connection and try again.',
     auth:'The site refused access. Add an access token with the readable role, or your API secret.',
     empty:'The site answered but returned no glucose readings for the last 90 days.',
-    http:'The site returned an error. Check the address points at your Nightscout home page.'}[err.kind]||('Something went wrong: '+err.message)}
+    http:viaRelay?'The relay reached your site but it returned an error. Check the address points at your Nightscout home page.':'The site returned an error. Check the address points at your Nightscout home page.'}[err.kind]||('Something went wrong: '+err.message)}
   finally{btn.disabled=false}
-});
+}
+$('cform').addEventListener('submit',e=>{e.preventDefault();doLoad(false)});
 const d=demo(90);S.R=d.R;S.T=d.T;render();
 })();
 </script>
