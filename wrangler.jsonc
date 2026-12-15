@@ -1,11 +1,16 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "nightview",
+  "main": "src/worker.js",
   "compatibility_date": "2026-11-01",
   "assets": {
     "directory": "./public",
-    "not_found_handling": "single-page-application"
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
   },
+  // No request logs: relay URLs carry the user's Nightscout token.
+  "observability": { "enabled": false },
   // Required by Cloudflare branch previews (npx wrangler preview); empty is fine.
   "previews": {}
 }
